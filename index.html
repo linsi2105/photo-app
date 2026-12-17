@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b7a75">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Photo JPG">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Photo JPG</title>
+<style>
+  :root { color-scheme: light dark; --accent: #0b7a75; --bg: #f6f7f8; --card: #fff; --muted: #667; --line: #dde; }
+  :root { --accent-text: var(--accent); }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111416; --card: #1b2023; --muted: #9aa; --line: #2c3337; --accent-text: #4fd1c5; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, sans-serif; background: var(--bg);
+         padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left));
+         -webkit-text-size-adjust: 100%; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: grid; gap: 12px; }
+  label.row { display: grid; grid-template-columns: 7em 1fr auto; align-items: center; gap: 10px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, button, .pick { font: inherit; font-size: 16px; min-height: 44px; border-radius: 10px; }
+  select { padding: 0 10px; border: 1px solid var(--line); background: var(--card); color: inherit; }
+  button, .pick { border: 0; padding: 0 16px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer;
+                  display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
+  button.secondary { background: transparent; color: var(--accent-text); border: 1px solid var(--accent-text); }
+  button:disabled { opacity: .45; cursor: default; }
+  .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  .card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--line); }
+  .card div { padding: 6px 8px; overflow-wrap: anywhere; }
+  .ok { color: #1a8a3a; } .err { color: #c0392b; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; background: var(--card); border-top: 1px solid var(--line);
+         padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .bar button { flex: 1; }
+</style>
+</head>
+<body>
+<h1>Photo → JPG</h1>
+
+<section class="panel">
+  <label class="pick">Choose photos
+    <input id="files" type="file" multiple accept="image/*,image/heic,image/heif,.heic,.heif">
+  </label>
+  <label class="row">Quality <input id="quality" type="range" min="1" max="100" value="80"> <output id="qval">80%</output></label>
+  <label class="row">Max size
+    <select id="maxEdge">
+      <option value="0">Original</option>
+      <option value="2560" selected>2560 px</option>
+      <option value="1920">1920 px</option>
+      <option value="1280">1280 px</option>
+    </select><span></span>
+  </label>
+</section>
+
+<section class="panel">
+  <div id="drive" class="muted"></div>
+</section>
+
+<p id="status" class="muted" role="status" aria-live="polite"></p>
+<div id="grid"></div>
+
+<div class="bar">
+  <button id="save" class="secondary" disabled>Save / Share</button>
+  <button id="upload" disabled>Upload to Drive</button>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
