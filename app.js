@@ -10,8 +10,7 @@ const mb = n => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixe
 let files = [];   // originals the user picked
 let items = [];   // { name, blob, url, card, uploaded }
 let run = 0;      // bumps on every re-convert so a stale run stops
-let handles = []; // PC folder mode: file handles, same order as files
-let dir = null;   // PC folder mode: the chosen folder
+let handles = []; // PC Chrome/Edge: file handles of the picked photos (same order as files), used to overwrite them
 
 // ---------- Google sign-in (full-page redirect: popups break in home-screen apps) ----------
 
@@ -210,8 +209,41 @@ async function convertAll() {
   updateButtons();
 }
 
+const canOverwrite = it => it.handle && !it.replaced && /\.jpe?g$/i.test(it.handle.name); // the name stays, so only real .jpg files
+
+async function overwrite(mine) {
+  const n = mine.length;
+  if (!confirm(`Overwrite ${n} original photo${n === 1 ? '' : 's'} with the converted JPG${n === 1 ? '' : 's'}?\n\n` +
+    'Photos that would not get smaller are left as they are.\n' +
+    'Google Drive keeps the old version of each file for 30 days (right-click the file → File information → Manage versions).')) return false;
+  let done = 0, kept = 0, failed = 0;
+  for (const [i, it] of mine.entries()) {
+    $('status').textContent = `Overwriting ${i + 1} of ${n}…`;
+    if (it.blob.size >= it.src.size) { setNote(it, 'kept: already small', 'muted'); it.replaced = true; kept++; continue; }
+    try {
+      const w = await it.handle.createWritable(); // writes a temp copy; the original changes only on close()
+      await w.write(it.blob);
+      await w.close();
+      it.replaced = true;
+      setNote(it, '✓ overwritten', 'ok');
+      done++;
+    } catch (e) {
+      setNote(it, e.message, 'err');
+      failed++;
+    }
+  }
+  files = []; handles = []; // the picked File snapshots are stale now, so they must not be converted again
+  $('status').textContent = `${done} overwritten, ${kept} kept${failed ? `, ${failed} failed` : ''}.`;
+  return true;
+}
+
 async function saveAll() {
-  const out = items.map(it => new File([it.blob], it.name, { type: 'image/jpeg' }));
+  const mine = items.filter(canOverwrite);
+  if (mine.length && !await overwrite(mine)) return;
+  const rest = items.filter(it => !it.replaced && !mine.includes(it));
+  updateButtons();
+  if (!rest.length) return;
+  const out = rest.map(it => new File([it.blob], it.name, { type: 'image/jpeg' }));
   if (navigator.canShare?.({ files: out })) {
     try { await navigator.share({ files: out }); }
     catch (e) { if (e.name !== 'AbortError') $('status').textContent = e.message; }
@@ -224,74 +256,44 @@ async function saveAll() {
   }
 }
 
-// ---------- PC folder mode: convert the JPGs in a folder and replace them in place ----------
-
-async function jpgsIn(dir) {
-  const out = [];
-  for await (const e of dir.values()) {
-    if (e.kind === 'directory') out.push(...await jpgsIn(e));
-    else if (/\.jpe?g$/i.test(e.name)) out.push(e); // only JPGs: replacing keeps the file name, so it must stay a .jpg
-  }
-  return out;
-}
-
-async function pickFolder() {
-  try {
-    dir = await showDirectoryPicker({ mode: 'readwrite' }); // one permission prompt for the whole folder
-    $('status').textContent = 'Reading folder…';
-    handles = await jpgsIn(dir);
-    files = await Promise.all(handles.map(h => h.getFile()));
-    if (!files.length) { $('status').textContent = `No .jpg photos in “${dir.name}”.`; return; }
-    awake(convertAll);
-  } catch (e) {
-    if (e.name !== 'AbortError') $('status').textContent = e.message;
-  }
-}
-
-async function replaceAll() {
-  const todo = items.filter(it => it.handle && !it.replaced);
-  if (!confirm(`Replace ${todo.length} original photos in “${dir.name}” with the converted JPGs?\n\n` +
-    'Photos that would not get smaller are left as they are.\n' +
-    'Google Drive keeps the old version of each file for 30 days (right-click the file → File information → Manage versions).')) return;
-  $('replace').disabled = true;
-  let done = 0, kept = 0, failed = 0;
-  for (const [i, it] of todo.entries()) {
-    $('status').textContent = `Replacing ${i + 1} of ${todo.length}…`;
-    if (it.blob.size >= it.src.size) { setNote(it, 'kept: already small', 'muted'); it.replaced = true; kept++; continue; }
-    try {
-      const w = await it.handle.createWritable(); // writes a temp copy; the original changes only on close()
-      await w.write(it.blob);
-      await w.close();
-      it.replaced = true;
-      setNote(it, '✓ replaced', 'ok');
-      done++;
-    } catch (e) {
-      setNote(it, e.message, 'err');
-      failed++;
-    }
-  }
-  files = []; handles = []; // the picked File snapshots are stale now, so settings changes must not re-convert them
-  $('status').textContent = `${done} replaced, ${kept} kept${failed ? `, ${failed} failed` : ''}.`;
-  updateButtons();
-}
-
 function updateButtons() {
   const ready = items.length > 0 && items.every(it => it.blob);
-  $('replace').hidden = !items.some(it => it.handle);
-  $('replace').disabled = !ready || items.every(it => !it.handle || it.replaced);
-  $('save').disabled = !ready;
+  $('convert').disabled = !files.length;
+  $('save').disabled = !ready || items.every(it => it.replaced);
   $('upload').disabled = !ready || !CLIENT_ID || !token() || items.every(it => it.uploaded);
 }
 
 // ---------- wiring ----------
 
-$('files').onchange = e => { files = [...e.target.files]; handles = []; e.target.value = ''; awake(convertAll); };
-$('folderPick').hidden = !('showDirectoryPicker' in window); // PC Chrome/Edge only
-$('folderPick').onclick = pickFolder;
-$('replace').onclick = () => awake(replaceAll);
+function select(fs, hs) {
+  run++; // stops a conversion that is still running
+  items.forEach(it => it.url && URL.revokeObjectURL(it.url));
+  items = [];
+  $('grid').replaceChildren();
+  files = fs; handles = hs;
+  $('status').textContent = fs.length ? `${fs.length} photo${fs.length === 1 ? '' : 's'} selected. Set quality and size, then press Convert.` : '';
+  updateButtons();
+}
+
+// PC Chrome/Edge: the picker gives file handles, so Save can overwrite the originals. Phones use the normal file input.
+async function pickWithHandles() {
+  try {
+    const hs = await showOpenFilePicker({
+      multiple: true, mode: 'readwrite', // one permission prompt for all picked files (ignored by older Chrome)
+      types: [{ description: 'Photos', accept: { 'image/*': ['.jpg', '.jpeg', '.png', '.heic', '.heif', '.webp'] } }],
+    });
+    select(await Promise.all(hs.map(h => h.getFile())), hs);
+  } catch (e) {
+    if (e.name !== 'AbortError') $('status').textContent = e.message;
+  }
+}
+$('files').onclick = e => { if ('showOpenFilePicker' in window) { e.preventDefault(); pickWithHandles(); } };
+$('files').onchange = e => { select([...e.target.files], []); e.target.value = ''; };
+$('convert').onclick = () => awake(convertAll);
 $('quality').oninput = e => { $('qval').textContent = e.target.value + '%'; };
-$('quality').onchange = () => files.length && awake(convertAll);
-$('maxEdge').onchange = () => files.length && awake(convertAll);
+const stale = () => files.length && items.length && ($('status').textContent = 'Settings changed. Press Convert to apply them.');
+$('quality').onchange = stale;
+$('maxEdge').onchange = stale;
 $('save').onclick = saveAll;
 $('upload').onclick = () => awake(uploadAll);
 renderDrive();

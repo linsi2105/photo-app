@@ -50,7 +50,6 @@
   <label class="pick">Choose photos
     <input id="files" type="file" multiple accept="image/*,image/heic,image/heif,.heic,.heif">
   </label>
-  <button id="folderPick" class="secondary" hidden>Choose folder to shrink (PC)</button>
   <label class="row">Quality <input id="quality" type="range" min="1" max="100" value="80"> <output id="qval">80%</output></label>
   <label class="row">Max size
     <select id="maxEdge">
@@ -60,6 +59,7 @@
       <option value="1280">1280 px</option>
     </select><span></span>
   </label>
+  <button id="convert" disabled>Convert</button>
 </section>
 
 <section class="panel">
@@ -70,7 +70,6 @@
 <div id="grid"></div>
 
 <div class="bar">
-  <button id="replace" hidden disabled>Replace originals</button>
   <button id="save" class="secondary" disabled>Save / Share</button>
   <button id="upload" disabled>Upload to Drive</button>
 </div>
