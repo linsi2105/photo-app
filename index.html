@@ -16,6 +16,7 @@
   :root { --accent-text: var(--accent); }
   @media (prefers-color-scheme: dark) { :root { --bg: #111416; --card: #1b2023; --muted: #9aa; --line: #2c3337; --accent-text: #4fd1c5; } }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 16px/1.4 system-ui, -apple-system, sans-serif; background: var(--bg);
          padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 120px max(16px, env(safe-area-inset-left));
          -webkit-text-size-adjust: 100%; }
@@ -49,6 +50,7 @@
   <label class="pick">Choose photos
     <input id="files" type="file" multiple accept="image/*,image/heic,image/heif,.heic,.heif">
   </label>
+  <button id="folderPick" class="secondary" hidden>Choose folder to shrink (PC)</button>
   <label class="row">Quality <input id="quality" type="range" min="1" max="100" value="80"> <output id="qval">80%</output></label>
   <label class="row">Max size
     <select id="maxEdge">
@@ -68,6 +70,7 @@
 <div id="grid"></div>
 
 <div class="bar">
+  <button id="replace" hidden disabled>Replace originals</button>
   <button id="save" class="secondary" disabled>Save / Share</button>
   <button id="upload" disabled>Upload to Drive</button>
 </div>

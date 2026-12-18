@@ -16,7 +16,11 @@ A web app (PWA) for iPhone and Android. Open the link and tap **Add to Home Scre
    - Sign-in uses a full-page Google redirect, with no popup, so it also works from the home-screen app.
    - Uploads go into a folder called **Vinted Fotos**, which the app creates in your Drive.
    - The `drive.file` scope only lets the app see files it made itself, never the rest of your Drive.
-6. **PC:** Google Drive for desktop syncs **Vinted Fotos**. Make it "available offline", then pick it in the relister's options as the photo folder.
+6. **Shrink a folder (PC Chrome/Edge only):**
+   - **Choose folder to shrink** converts every `.jpg` in a folder and its subfolders with the current settings.
+   - **Replace originals** then overwrites each file in place, keeping its name. Files that wouldn't get smaller are left alone.
+   - Google Drive keeps the old version of each file for 30 days.
+7. **PC:** Google Drive for desktop syncs **Vinted Fotos**. Make it "available offline", then pick it in the relister's options as the photo folder.
 
 Files:
 - `index.html`: the page

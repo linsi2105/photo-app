@@ -10,6 +10,8 @@ const mb = n => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixe
 let files = [];   // originals the user picked
 let items = [];   // { name, blob, url, card, uploaded }
 let run = 0;      // bumps on every re-convert so a stale run stops
+let handles = []; // PC folder mode: file handles, same order as files
+let dir = null;   // PC folder mode: the chosen folder
 
 // ---------- Google sign-in (full-page redirect: popups break in home-screen apps) ----------
 
@@ -173,14 +175,14 @@ async function convertAll() {
   const my = ++run;
   items.forEach(it => it.url && URL.revokeObjectURL(it.url));
   $('grid').replaceChildren();
-  items = files.map(f => {
+  items = files.map((f, i) => {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = '<img alt=""><div><b class="name"></b><br><span class="size"></span><br><span class="note muted">waiting…</span></div>';
     card.querySelector('.name').textContent = jpgName(f.name);
     card.querySelector('.size').textContent = mb(f.size);
     $('grid').append(card);
-    return { name: jpgName(f.name), card };
+    return { name: jpgName(f.name), card, src: f, handle: handles[i] };
   });
   updateButtons();
   const q = toQuality($('quality').value), edge = Number($('maxEdge').value);
@@ -222,15 +224,71 @@ async function saveAll() {
   }
 }
 
+// ---------- PC folder mode: convert the JPGs in a folder and replace them in place ----------
+
+async function jpgsIn(dir) {
+  const out = [];
+  for await (const e of dir.values()) {
+    if (e.kind === 'directory') out.push(...await jpgsIn(e));
+    else if (/\.jpe?g$/i.test(e.name)) out.push(e); // only JPGs: replacing keeps the file name, so it must stay a .jpg
+  }
+  return out;
+}
+
+async function pickFolder() {
+  try {
+    dir = await showDirectoryPicker({ mode: 'readwrite' }); // one permission prompt for the whole folder
+    $('status').textContent = 'Reading folder…';
+    handles = await jpgsIn(dir);
+    files = await Promise.all(handles.map(h => h.getFile()));
+    if (!files.length) { $('status').textContent = `No .jpg photos in “${dir.name}”.`; return; }
+    awake(convertAll);
+  } catch (e) {
+    if (e.name !== 'AbortError') $('status').textContent = e.message;
+  }
+}
+
+async function replaceAll() {
+  const todo = items.filter(it => it.handle && !it.replaced);
+  if (!confirm(`Replace ${todo.length} original photos in “${dir.name}” with the converted JPGs?\n\n` +
+    'Photos that would not get smaller are left as they are.\n' +
+    'Google Drive keeps the old version of each file for 30 days (right-click the file → File information → Manage versions).')) return;
+  $('replace').disabled = true;
+  let done = 0, kept = 0, failed = 0;
+  for (const [i, it] of todo.entries()) {
+    $('status').textContent = `Replacing ${i + 1} of ${todo.length}…`;
+    if (it.blob.size >= it.src.size) { setNote(it, 'kept: already small', 'muted'); it.replaced = true; kept++; continue; }
+    try {
+      const w = await it.handle.createWritable(); // writes a temp copy; the original changes only on close()
+      await w.write(it.blob);
+      await w.close();
+      it.replaced = true;
+      setNote(it, '✓ replaced', 'ok');
+      done++;
+    } catch (e) {
+      setNote(it, e.message, 'err');
+      failed++;
+    }
+  }
+  files = []; handles = []; // the picked File snapshots are stale now, so settings changes must not re-convert them
+  $('status').textContent = `${done} replaced, ${kept} kept${failed ? `, ${failed} failed` : ''}.`;
+  updateButtons();
+}
+
 function updateButtons() {
   const ready = items.length > 0 && items.every(it => it.blob);
+  $('replace').hidden = !items.some(it => it.handle);
+  $('replace').disabled = !ready || items.every(it => !it.handle || it.replaced);
   $('save').disabled = !ready;
   $('upload').disabled = !ready || !CLIENT_ID || !token() || items.every(it => it.uploaded);
 }
 
 // ---------- wiring ----------
 
-$('files').onchange = e => { files = [...e.target.files]; e.target.value = ''; awake(convertAll); };
+$('files').onchange = e => { files = [...e.target.files]; handles = []; e.target.value = ''; awake(convertAll); };
+$('folderPick').hidden = !('showDirectoryPicker' in window); // PC Chrome/Edge only
+$('folderPick').onclick = pickFolder;
+$('replace').onclick = () => awake(replaceAll);
 $('quality').oninput = e => { $('qval').textContent = e.target.value + '%'; };
 $('quality').onchange = () => files.length && awake(convertAll);
 $('maxEdge').onchange = () => files.length && awake(convertAll);
