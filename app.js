@@ -19,7 +19,10 @@ let handles = []; // PC Chrome/Edge: file handles of the picked photos (same ord
 
 // ---------- Google sign-in (full-page redirect: popups break in home-screen apps) ----------
 
-if (location.hash.includes('access_token') || location.hash.includes('error')) {
+// A sign-in started by the Safari relist script also lands here; the script takes the token from the address itself.
+if (new URLSearchParams(location.hash.slice(1)).get('state')?.startsWith('relister.')) {
+  $('status').textContent = 'Going back to Vinted… If this page stays open, allow the Userscripts extension on this website and reload.';
+} else if (location.hash.includes('access_token') || location.hash.includes('error')) {
   const t = parseTokenHash(location.hash, localStorage.getItem('oauthState'));
   if (t) localStorage.setItem('drive', JSON.stringify(t));
   localStorage.removeItem('oauthState');
