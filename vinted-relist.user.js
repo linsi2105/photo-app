@@ -839,8 +839,8 @@ const m_content_dark_js = async () => {
 (() => {
   const root = document.documentElement;
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
-  let theme = null;
-  const apply = () => root.toggleAttribute('data-relister-dark', theme ? theme === 'dark' : systemDark.matches);
+  let theme = null, unsupported = false;
+  const apply = () => root.toggleAttribute('data-relister-dark', !unsupported && (theme ? theme === 'dark' : systemDark.matches));
   const style = document.createElement('style');
   root.append(style);
 
@@ -856,7 +856,7 @@ const m_content_dark_js = async () => {
       const shift = 255 - Math.max(...channels) - Math.min(...channels);
       css += `${name}:${channels.map(c => Math.round(18 + (c + shift) * 0.9))}!important;`;
     }
-    if (!css) { theme = 'light'; return apply(); } // this browser doesn't list the variables: a half-dark page is worse
+    if (!css) { unsupported = true; return apply(); } // this browser doesn't list the variables: a half-dark page is worse
     style.textContent = `html[data-relister-dark]{color-scheme:dark;${css}}`;
     chrome.storage.local.set({ darkCss: style.textContent });
   };
