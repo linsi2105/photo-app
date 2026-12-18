@@ -6,6 +6,11 @@ const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.
 const DRIVE = 'https://www.googleapis.com';
 
 const $ = id => document.getElementById(id);
+function progress(done, total) { // total === null hides the bar
+  const bar = $('bar');
+  bar.className = total == null ? '' : done >= total ? 'on done' : 'on';
+  bar.firstElementChild.style.width = total ? (100 * done / total) + '%' : '0';
+}
 const mb = n => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 let files = [];   // originals the user picked
 let items = [];   // { name, blob, url, card, uploaded }
@@ -104,6 +109,7 @@ async function uploadAll() {
   let done = 0;
   try {
     for (const it of items) {
+      progress(done, items.length);
       if (it.uploaded) { done++; continue; }
       $('status').textContent = `Uploading ${done + 1} of ${items.length}…`;
       const body = multipartBody({ name: it.name, parents: [await folder()] }, it.blob, 'b' + crypto.randomUUID());
@@ -112,6 +118,7 @@ async function uploadAll() {
       setNote(it, '✓ in Drive', 'ok');
       done++;
     }
+    progress(done, items.length);
     $('status').textContent = `${done} photo${done === 1 ? '' : 's'} in “${FOLDER}”.`;
   } catch (e) {
     $('status').textContent = e.message === 'signin'
@@ -188,6 +195,7 @@ async function convertAll() {
   let ok = 0;
   for (const [i, f] of files.entries()) {
     if (my !== run) return;
+    progress(i, files.length);
     const it = items[i];
     $('status').textContent = `Converting ${i + 1} of ${files.length}…`;
     setNote(it, 'converting…', 'muted');
@@ -204,6 +212,7 @@ async function convertAll() {
       setNote(it, e.message, 'err');
     }
   }
+  progress(files.length, files.length);
   items = items.filter(it => it.blob);
   $('status').textContent = `${ok} of ${files.length} converted.`;
   updateButtons();
@@ -211,7 +220,22 @@ async function convertAll() {
 
 const canOverwrite = it => it.handle && !it.replaced && /\.jpe?g$/i.test(it.handle.name); // the name stays, so only real .jpg files
 
-async function overwrite(mine) {
+// Files from showOpenFilePicker are read-only, and asking for write access per file needs a fresh click each time.
+// So one folder permission covers every file inside it; the files are found again through that folder.
+async function writableDir(mine) {
+  if (await mine[0].handle.queryPermission({ mode: 'readwrite' }) === 'granted') return null;
+  return showDirectoryPicker({ mode: 'readwrite', startIn: mine[0].handle }); // opens in the photos' own folder: just press "Edit files"
+}
+
+async function inside(dir, handle) {
+  const path = await dir.resolve(handle);
+  if (!path) throw new Error('Not inside the folder you allowed.');
+  let d = dir;
+  for (const p of path.slice(0, -1)) d = await d.getDirectoryHandle(p);
+  return d.getFileHandle(path.at(-1));
+}
+
+async function overwrite(mine, dir) {
   const n = mine.length;
   if (!confirm(`Overwrite ${n} original photo${n === 1 ? '' : 's'} with the converted JPG${n === 1 ? '' : 's'}?\n\n` +
     'Photos that would not get smaller are left as they are.\n' +
@@ -219,9 +243,10 @@ async function overwrite(mine) {
   let done = 0, kept = 0, failed = 0;
   for (const [i, it] of mine.entries()) {
     $('status').textContent = `Overwriting ${i + 1} of ${n}…`;
+    progress(i, n);
     if (it.blob.size >= it.src.size) { setNote(it, 'kept: already small', 'muted'); it.replaced = true; kept++; continue; }
     try {
-      const w = await it.handle.createWritable(); // writes a temp copy; the original changes only on close()
+      const w = await (dir ? await inside(dir, it.handle) : it.handle).createWritable(); // writes a temp copy; the original changes only on close()
       await w.write(it.blob);
       await w.close();
       it.replaced = true;
@@ -232,6 +257,7 @@ async function overwrite(mine) {
       failed++;
     }
   }
+  progress(n, n);
   files = []; handles = []; // the picked File snapshots are stale now, so they must not be converted again
   $('status').textContent = `${done} overwritten, ${kept} kept${failed ? `, ${failed} failed` : ''}.`;
   return true;
@@ -239,7 +265,12 @@ async function overwrite(mine) {
 
 async function saveAll() {
   const mine = items.filter(canOverwrite);
-  if (mine.length && !await overwrite(mine)) return;
+  let dir = null;
+  if (mine.length) {
+    try { dir = await writableDir(mine); } // first thing, while the click is still fresh
+    catch (e) { if (e.name !== 'AbortError') $('status').textContent = e.message; return; }
+    if (!await overwrite(mine, dir)) return;
+  }
   const rest = items.filter(it => !it.replaced && !mine.includes(it));
   updateButtons();
   if (!rest.length) return;
@@ -270,6 +301,7 @@ function select(fs, hs) {
   items.forEach(it => it.url && URL.revokeObjectURL(it.url));
   items = [];
   $('grid').replaceChildren();
+  progress(0, null);
   files = fs; handles = hs;
   $('status').textContent = fs.length ? `${fs.length} photo${fs.length === 1 ? '' : 's'} selected. Set quality and size, then press Convert.` : '';
   updateButtons();
