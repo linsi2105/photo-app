@@ -80,6 +80,24 @@ async function folder() {
   return folderId;
 }
 
+// ---------- keep the screen on while working (a locked phone pauses the page) ----------
+
+let busy = 0, lock = null;
+async function grabLock() {
+  if (!busy || lock || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+  try {
+    lock = await navigator.wakeLock.request('screen');
+    lock.onrelease = () => { lock = null; };
+    if (!busy) lock.release(); // work finished while we waited
+  } catch { /* not supported (iOS < 18.4) or denied: work runs anyway */ }
+}
+document.addEventListener('visibilitychange', grabLock); // the OS drops the lock when you switch away
+async function awake(fn) {
+  busy++;
+  grabLock();
+  try { return await fn(); } finally { if (!--busy) lock?.release(); }
+}
+
 async function uploadAll() {
   $('upload').disabled = true;
   let done = 0;
@@ -212,10 +230,10 @@ function updateButtons() {
 
 // ---------- wiring ----------
 
-$('files').onchange = e => { files = [...e.target.files]; e.target.value = ''; convertAll(); };
+$('files').onchange = e => { files = [...e.target.files]; e.target.value = ''; awake(convertAll); };
 $('quality').oninput = e => { $('qval').textContent = e.target.value + '%'; };
-$('quality').onchange = () => files.length && convertAll();
-$('maxEdge').onchange = () => files.length && convertAll();
+$('quality').onchange = () => files.length && awake(convertAll);
+$('maxEdge').onchange = () => files.length && awake(convertAll);
 $('save').onclick = saveAll;
-$('upload').onclick = uploadAll;
+$('upload').onclick = () => awake(uploadAll);
 renderDrive();
