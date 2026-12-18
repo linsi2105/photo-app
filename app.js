@@ -223,7 +223,8 @@ const canOverwrite = it => it.handle && !it.replaced && /\.jpe?g$/i.test(it.hand
 // Files from showOpenFilePicker are read-only, and asking for write access per file needs a fresh click each time.
 // So one folder permission covers every file inside it; the files are found again through that folder.
 async function writableDir(mine) {
-  if (await mine[0].handle.queryPermission({ mode: 'readwrite' }) === 'granted') return null;
+  const states = await Promise.all(mine.map(it => it.handle.queryPermission({ mode: 'readwrite' })));
+  if (states.every(st => st === 'granted')) return null; // one granted file is not enough: the others would ask one by one
   return showDirectoryPicker({ mode: 'readwrite', startIn: mine[0].handle }); // opens in the photos' own folder: just press "Edit files"
 }
 
