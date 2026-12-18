@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Vinted Relist
 // @description  Relist your own Vinted items with the original photos from Google Drive.
-// @version      1.0.0
+// @version      1.0.1
 // @match        https://www.vinted.de/*
 // @match        https://linsi2105.github.io/photo-app/*
 // @grant        GM.xmlHttpRequest
@@ -587,8 +587,9 @@ const auth = token => ({ Authorization: `Bearer ${token}` });
 
 // Vinted's image servers don't allow a normal fetch from the page, so images go through the script app.
 async function getImage(url, headers = {}) {
-  const r = await GM.xmlHttpRequest({ url, headers, responseType: 'blob', timeout: 30000 });
-  if (r.status !== 200 || !r.response) throw new Error(`An image could not be loaded (${r.status || 'blocked'}). Allow Userscripts on all websites in Safari's settings.`);
+  // All spelled out: Userscripts sends options left out as the word "undefined", even the method.
+  const r = await GM.xmlHttpRequest({ method: 'GET', url, headers, user: '', password: '', overrideMimeType: '', responseType: 'blob', timeout: 30000 });
+  if (r.status !== 200 || !r.response) throw new Error(r.status ? `An image could not be loaded: ${new URL(url).hostname} answered ${r.status}.` : "An image was blocked. Allow Userscripts on all websites in Safari's settings.");
   return r.response;
 }
 
