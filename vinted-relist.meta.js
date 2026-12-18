@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Vinted Relist
 // @description  The Vinted Relister extension for iPhone and iPad.
-// @version      1.1.0
+// @version      1.2.0
 // @match        https://www.vinted.de/*
 // @match        https://linsi2105.github.io/photo-app/*
 // @updateURL    https://linsi2105.github.io/photo-app/vinted-relist.meta.js
