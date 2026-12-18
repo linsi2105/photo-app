@@ -47,6 +47,14 @@ python -m http.server 8080 --directory photo-app
 
 Then open <http://localhost:8080>.
 
+## Live site
+
+<https://linsi2105.github.io/photo-app/>: GitHub Pages from the public repo `linsi2105/photo-app`, which holds only this folder. After changing the app here, publish it with:
+
+```powershell
+git subtree push --prefix photo-app photo main
+```
+
 ## Use it on your phone
 
 The phone needs an **https** address, because a PC on your Wi-Fi only works over http. Host the folder on GitHub Pages, Netlify or Cloudflare Pages. Add that address to the OAuth client as in step 4, then open it in Safari and choose **Share → Add to Home Screen**.
