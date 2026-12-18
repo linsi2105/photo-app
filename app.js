@@ -1,6 +1,6 @@
 import { fitSize, toQuality, jpgName, isHeic, multipartBody, parseTokenHash } from './lib.js';
 
-const CLIENT_ID = ''; // Google OAuth Web client ID, see README "One-time Google setup"
+const CLIENT_ID = '977797358872-97uqpac7jc884leijoe891c41v3eho74.apps.googleusercontent.com'; // Google OAuth Web client ID, see README "One-time Google setup"
 const FOLDER = 'Vinted Fotos';
 const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
 const DRIVE = 'https://www.googleapis.com';
